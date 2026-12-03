@@ -1,5 +1,5 @@
 # Builds the app and publishes it to GitHub Pages on every push to main.
-# Needs two repository variables (Settings → Secrets and variables → Actions → Variables):
+# Needs two repository variables or secrets (Settings → Secrets and variables → Actions):
 #   VITE_SUPABASE_URL       e.g. https://xxxx.supabase.co
 #   VITE_SUPABASE_ANON_KEY  the publishable / anon key (public by design; RLS protects data)
 # and Settings → Pages → Source: "GitHub Actions".
@@ -34,18 +34,18 @@ jobs:
 
       - name: Check Supabase variables
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "::error::Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY under Settings → Secrets and variables → Actions → Variables."
+            echo "::error::Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (exact names) under Settings → Secrets and variables → Actions, as repository variables or secrets."
             exit 1
           fi
 
       - run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
