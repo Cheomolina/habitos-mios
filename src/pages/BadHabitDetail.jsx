@@ -2,7 +2,7 @@ import { copyText } from '../lib/clipboard.js'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addPause, listHabits, removePause, today, updateHabit, STATUSES } from '../data/habitsStore.js'
-import { badDayState, describeCheats, insights } from '../data/badHabits.js'
+import { SLIP_LEVELS, badDayState, describeCheats, insights } from '../data/badHabits.js'
 import { getShareLink, regenerateShareLink, stopSharing } from '../data/share.js'
 import { useSettings } from '../settings.jsx'
 import { useAuth } from '../auth.jsx'
@@ -80,7 +80,7 @@ export default function BadHabitDetail({ habit, apply, onDelete }) {
         dayStyle={(key) => badBg([habit], key)}
         renderDay={(key) => (
           <>
-            <BadMark habit={habit} state={badDayState(habit, key)} />
+            <BadMark habit={habit} state={badDayState(habit, key)} dayKey={key} />
             {(habit.urges[key] || (on('dayNotes') && habit.dayLog[key]?.note)) && (
               <span className="log">
                 {habit.urges[key] ? `💪${habit.urges[key]}` : ''}
@@ -90,15 +90,25 @@ export default function BadHabitDetail({ habit, apply, onDelete }) {
           </>
         )}
       />
-      <BadLegend />
+      <BadLegend color={habit.color} />
       <SlipPanel habit={habit} dayKey={day} habits={all} apply={apply} />
 
-      {on('badTriggers') && ins.total > 0 && (
+      {ins.total > 0 && (
         <>
           <h3>Patterns</h3>
           <ul className="obs-list">
             <li>{ins.total} slip day{ins.total === 1 ? '' : 's'} logged in total.</li>
-            {ins.topTriggers.length > 0 && (
+            <li>
+              How bad:{' '}
+              {SLIP_LEVELS.map((l, i) => (
+                <span key={l.level}>
+                  {i > 0 && ' · '}
+                  <span className="swatch-mini" style={{ background: `color-mix(in srgb, ${habit.color} ${[22, 48, 82][i]}%, transparent)` }} />{' '}
+                  {ins.levels[i]} {l.label.toLowerCase()}
+                </span>
+              ))}
+            </li>
+            {on('badTriggers') && ins.topTriggers.length > 0 && (
               <li>Most common triggers: {ins.topTriggers.map(([t, n]) => `${t} (${n})`).join(', ')}</li>
             )}
             {ins.topDay && ins.total >= 3 && <li>Slips happen most on <strong>{ins.topDay}</strong> ({ins.topDayCount}).</li>}

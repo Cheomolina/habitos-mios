@@ -6,7 +6,19 @@ import { WEEKDAY_LABELS, addDays, isPaused, isScheduled, periodBounds } from './
 
 export const TRIGGERS = ['Stress', 'Boredom', 'Social', 'Tired', 'Alcohol', 'Hungry', 'Sad', 'Phone']
 
-export const isCheatDay = (habit, key) => habit.schedule.type !== 'none' && isScheduled(habit, key)
+// How bad a slip was: one candy (1) vs a few (2) vs the whole cookie box (3).
+export const SLIP_LEVELS = [
+  { level: 1, label: 'A little', hint: 'e.g. one candy' },
+  { level: 2, label: 'Quite a bit', hint: 'e.g. a few' },
+  { level: 3, label: 'Way too much', hint: 'e.g. the whole box' },
+]
+// Slips logged before levels existed count as level 1.
+export const slipLevel = (habit, key) => {
+  const l = Number(habit.slips[key]?.level)
+  return l >= 1 && l <= 3 ? l : habit.slips[key] ? 1 : 0
+}
+
+export const isCheatDay =(habit, key) => habit.schedule.type !== 'none' && isScheduled(habit, key)
 
 // Which slips the cheat budget covers: the first `count` slips of each week/month that
 // don't already fall on a fixed cheat day. Cached per habit object (recomputed after edits).
@@ -88,8 +100,10 @@ export function budgetLeft(habit, key = today()) {
 export function insights(habit) {
   const triggers = {}
   const weekdays = Array(7).fill(0)
+  const levels = [0, 0, 0]
   const dates = Object.keys(habit.slips)
   for (const d of dates) {
+    levels[slipLevel(habit, d) - 1]++
     for (const t of habit.slips[d].triggers ?? []) triggers[t] = (triggers[t] ?? 0) + 1
     const [y, m, day] = d.split('-').map(Number)
     weekdays[new Date(y, m - 1, day).getDay()]++
@@ -99,7 +113,7 @@ export function insights(habit) {
   // Only worth saying when one weekday clearly stands out.
   const clear = max >= 2 && weekdays.filter((n) => n === max).length === 1
   const topDay = clear ? WEEKDAY_LABELS[weekdays.indexOf(max)] : null
-  return { total: dates.length, topTriggers, topDay, topDayCount: max }
+  return { total: dates.length, levels, topTriggers, topDay, topDayCount: max }
 }
 
 export function formatMinutes(min) {

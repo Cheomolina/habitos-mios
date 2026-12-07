@@ -13,7 +13,7 @@ function encodeHabit(h) {
   const data = {
     n: h.name, i: h.icon, c: h.color, o: h.objective, s: h.schedule,
     k: h.checkins, x: h.skipped, p: h.pauses.map(({ start, end }) => ({ start, end })), at: today(),
-    ...(h.kind === 'bad' ? { b: 1, sl: Object.keys(h.slips), cb: h.cheatBudget } : {}),
+    ...(h.kind === 'bad' ? { b: 1, sl: Object.fromEntries(Object.entries(h.slips).map(([k, v]) => [k, v.level ?? 1])), cb: h.cheatBudget } : {}),
   }
   const bytes = new TextEncoder().encode(JSON.stringify(data))
   let bin = ''
@@ -34,12 +34,14 @@ function decodeHabit(str) {
   }
 }
 
-// `slips` arrives as a list of dates (no triggers).
+// `slips` arrives as { date: level } (older links/DB: a list of dates). Never triggers.
 const toShared = (d, sharedOn = null) => ({
   id: 'shared', name: d.name, icon: d.icon, color: d.color, objective: d.objective, schedule: d.schedule,
   checkins: d.checkins ?? [], skipped: d.skipped ?? [], pauses: d.pauses ?? [], dayLog: {}, sharedOn,
   kind: d.kind ?? 'good',
-  slips: Object.fromEntries((d.slips ?? []).map((k) => [k, {}])),
+  slips: Array.isArray(d.slips)
+    ? Object.fromEntries(d.slips.map((k) => [k, {}]))
+    : Object.fromEntries(Object.entries(d.slips ?? {}).map(([k, level]) => [k, { level }])),
   urges: {},
   cheatBudget: d.cheat_budget ?? { count: 0, period: 'week' },
   cost: { money: 0, minutes: 0 },

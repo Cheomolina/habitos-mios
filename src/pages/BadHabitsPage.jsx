@@ -56,7 +56,7 @@ export default function BadHabitsPage() {
             dayStyle={(key) => badBg(active, key)}
             renderDay={(key) => (
               <span className="dots">
-                {active.map((h) => <BadMark key={h.id} habit={h} state={badDayState(h, key)} compact />)}
+                {active.map((h) => <BadMark key={h.id} habit={h} state={badDayState(h, key)} dayKey={key} compact />)}
               </span>
             )}
           />

@@ -33,9 +33,9 @@ export default function SharedHabit() {
         {habit.objective && <p><strong>Goal:</strong> {habit.objective}</p>}
         <MonthGrid
           dayStyle={(key) => badBg([habit], key)}
-          renderDay={(key) => <BadMark habit={habit} state={badDayState(habit, key)} />}
+          renderDay={(key) => <BadMark habit={habit} state={badDayState(habit, key)} dayKey={key} />}
         />
-        <BadLegend />
+        <BadLegend color={habit.color} />
       </section>
     )
   }

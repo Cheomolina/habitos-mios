@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSettings } from '../settings.jsx'
 import { addUrge, logSlip, removeSlip, setDayLog, today } from '../data/habitsStore.js'
-import { BAD_STATE_LABEL, TRIGGERS, badDayState, badStats, budgetLeft, formatMinutes } from '../data/badHabits.js'
+import {
+  BAD_STATE_LABEL, SLIP_LEVELS, TRIGGERS, badDayState, badStats, budgetLeft, formatMinutes, slipLevel,
+} from '../data/badHabits.js'
 import { NoteField } from './DayInputs.jsx'
 
 const HATCH = 'repeating-linear-gradient(45deg, transparent 0 4px, rgba(128,128,128,.28) 4px 6px)'
@@ -13,36 +15,80 @@ const BG = {
   clean: 'color-mix(in srgb, #06d6a0 10%, transparent)',
 }
 
-// Calendar cell style. One habit: colour by state. Several: red if any real slip,
-// gold if any cheat day, otherwise plain.
+// Slip level 1 → 3 goes from a light to a dark shade of the habit's colour
+// (cheat days used: light to dark gold).
+const SLIP_SHADE = [0, 22, 48, 82]
+const CHEAT_SHADE = [0, 22, 36, 54]
+const slipBg = (color, level) => ({
+  background: `color-mix(in srgb, ${color || '#d62839'} ${SLIP_SHADE[level]}%, transparent)`,
+  ...(level === 3 ? { color: '#fff' } : {}),
+})
+const cheatBg = (level) => ({ background: `color-mix(in srgb, #f5b301 ${CHEAT_SHADE[level]}%, transparent)` })
+
+// Calendar cell style. One habit: colour by state and slip level. Several: the worst
+// real slip that day (in that habit's colour), else gold for cheat days.
 export function badBg(habits, key) {
   const states = habits.map((h) => badDayState(h, key))
   if (habits.length === 1) {
+    const [h] = habits
     const s = states[0]
     if (s === 'paused') return { backgroundImage: HATCH }
+    if (s === 'slip') return slipBg(h.color, slipLevel(h, key))
+    if (s === 'cheatUsed') return cheatBg(slipLevel(h, key))
     return BG[s] ? { background: BG[s] } : undefined
   }
-  if (states.includes('slip')) return { background: BG.slip }
+  let worst = null
+  habits.forEach((h, i) => {
+    if (states[i] === 'slip' && (!worst || slipLevel(h, key) > slipLevel(worst, key))) worst = h
+  })
+  if (worst) return slipBg(worst.color, slipLevel(worst, key))
   if (states.includes('cheatUsed') || states.includes('cheat')) return { background: BG.cheat }
   return undefined
 }
 
-export function BadMark({ habit, state, compact = false }) {
+export function BadMark({ habit, state, dayKey, compact = false }) {
   const sm = compact ? 'sm' : ''
-  if (state === 'slip') return <span className={`cross ${sm}`} title={`${habit.name}: slip`}>✗</span>
-  if (state === 'cheatUsed') return <span className={`cheat ${sm}`} title={`${habit.name}: cheat day used`}>🎉</span>
+  const lvl = dayKey && SLIP_LEVELS[slipLevel(habit, dayKey) - 1]
+  const what = lvl ? ` (${lvl.label.toLowerCase()})` : ''
+  if (state === 'slip') return <span className={`cross ${sm}`} title={`${habit.name}: slip${what}`}>✗</span>
+  if (state === 'cheatUsed') return <span className={`cheat ${sm}`} title={`${habit.name}: cheat day used${what}`}>🎉</span>
   if (state === 'paused') return <span className={`na ${sm}`} title={`${habit.name}: paused`}>⏸</span>
   return null
 }
 
-export function BadLegend() {
+export function BadLegend({ color = '#d62839' }) {
   return (
     <p className="legend muted small">
       <span className="swatch-mini" style={{ background: BG.clean }} /> clean ·{' '}
-      <span className="cross sm">✗</span> slip · <span className="cheat sm">🎉</span> cheat day used ·{' '}
+      <span className="cross sm">✗</span> slip:{' '}
+      {SLIP_LEVELS.map((l) => (
+        <span key={l.level} title={l.label}>
+          <span className="swatch-mini" style={slipBg(color, l.level)} />{' '}
+        </span>
+      ))}
+      a little → way too much · <span className="cheat sm">🎉</span> cheat day used ·{' '}
       <span className="swatch-mini" style={{ background: BG.cheat }} /> cheat day · <span className="na sm">⏸</span> paused.
       Days without a slip count as clean automatically.
     </p>
+  )
+}
+
+// "How bad was it?" — three levels, each shown in its calendar shade.
+export function LevelPicker({ habit, dayKey, apply }) {
+  const current = slipLevel(habit, dayKey)
+  return (
+    <div>
+      <div className="muted small">How bad was it?</div>
+      <div className="picker level-picker">
+        {SLIP_LEVELS.map((l) => (
+          <button key={l.level} type="button" className={`chip level ${current === l.level ? 'on' : ''}`}
+            onClick={() => apply(logSlip(habit.id, dayKey, { level: l.level }))} title={l.hint}>
+            <span className="swatch-mini" style={slipBg(habit.color, l.level)} /> {l.label}
+            <span className="muted small"> · {l.hint}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -122,6 +168,8 @@ export function SlipPanel({ habit, dayKey, habits = [], apply, onClose }) {
           {urges > 0 && <button className="btn small-btn" onClick={() => apply(addUrge(habit.id, dayKey, -1))} aria-label="One less">−</button>}
         </span>
       </div>
+
+      {slip && <LevelPicker habit={habit} dayKey={dayKey} apply={apply} />}
 
       {slip && on('badTriggers') && (
         <div>
