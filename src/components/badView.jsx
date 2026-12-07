@@ -15,32 +15,28 @@ const BG = {
   clean: 'color-mix(in srgb, #06d6a0 10%, transparent)',
 }
 
-// Slip level 1 → 3 goes from a light to a dark shade of the habit's colour
-// (cheat days used: light to dark gold).
+// Every slipped day (counted or covered by cheat days) is a shade of the habit's colour:
+// level 1 light → level 3 dark. The mark tells them apart: ✗ counts, 🎉 was covered.
 const SLIP_SHADE = [0, 22, 48, 82]
-const CHEAT_SHADE = [0, 22, 36, 54]
-const slipBg = (color, level) => ({
+export const slipBg = (color, level) => ({
   background: `color-mix(in srgb, ${color || '#d62839'} ${SLIP_SHADE[level]}%, transparent)`,
   ...(level === 3 ? { color: '#fff' } : {}),
 })
-const cheatBg = (level) => ({ background: `color-mix(in srgb, #f5b301 ${CHEAT_SHADE[level]}%, transparent)` })
 
 // Calendar cell style. One habit: colour by state and slip level. Several: the worst
-// real slip that day (in that habit's colour), else gold for cheat days.
+// slip that day (counted slips first), in that habit's colour; else gold for cheat days.
 export function badBg(habits, key) {
   const states = habits.map((h) => badDayState(h, key))
   if (habits.length === 1) {
     const [h] = habits
     const s = states[0]
     if (s === 'paused') return { backgroundImage: HATCH }
-    if (s === 'slip') return slipBg(h.color, slipLevel(h, key))
-    if (s === 'cheatUsed') return cheatBg(slipLevel(h, key))
+    if (s === 'slip' || s === 'cheatUsed') return slipBg(h.color, slipLevel(h, key))
     return BG[s] ? { background: BG[s] } : undefined
   }
-  let worst = null
-  habits.forEach((h, i) => {
-    if (states[i] === 'slip' && (!worst || slipLevel(h, key) > slipLevel(worst, key))) worst = h
-  })
+  const pickWorst = (state) => habits.reduce((w, h, i) =>
+    states[i] === state && (!w || slipLevel(h, key) > slipLevel(w, key)) ? h : w, null)
+  const worst = pickWorst('slip') ?? pickWorst('cheatUsed')
   if (worst) return slipBg(worst.color, slipLevel(worst, key))
   if (states.includes('cheatUsed') || states.includes('cheat')) return { background: BG.cheat }
   return undefined
@@ -66,7 +62,7 @@ export function BadLegend({ color = '#d62839' }) {
           <span className="swatch-mini" style={slipBg(color, l.level)} />{' '}
         </span>
       ))}
-      a little → way too much · <span className="cheat sm">🎉</span> cheat day used ·{' '}
+      a little → way too much (<span className="cheat sm">🎉</span> = covered by a cheat day) ·{' '}
       <span className="swatch-mini" style={{ background: BG.cheat }} /> cheat day · <span className="na sm">⏸</span> paused.
       Days without a slip count as clean automatically.
     </p>

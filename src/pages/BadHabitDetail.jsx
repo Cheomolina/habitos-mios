@@ -1,7 +1,7 @@
 import { copyText } from '../lib/clipboard.js'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { addPause, listHabits, removePause, today, updateHabit, STATUSES } from '../data/habitsStore.js'
+import { addPause, listHabits, logSlip, removePause, removeSlip, today, updateHabit, STATUSES } from '../data/habitsStore.js'
 import { SLIP_LEVELS, badDayState, describeCheats, insights } from '../data/badHabits.js'
 import { getShareLink, regenerateShareLink, stopSharing } from '../data/share.js'
 import { useSettings } from '../settings.jsx'
@@ -15,6 +15,7 @@ export default function BadHabitDetail({ habit, apply, onDelete }) {
   const { on } = useSettings()
   const { enabled } = useAuth()
   const [day, setDay] = useState(today())
+  const [mode, setMode] = useState('slip')
   const [all, setAll] = useState([])
   const [pause, setPause] = useState({ start: today(), end: today() })
   const [copied, setCopied] = useState(false)
@@ -73,10 +74,24 @@ export default function BadHabitDetail({ habit, apply, onDelete }) {
       </div>
 
       <h3>Calendar</h3>
-      <p className="muted small">Click a day to log or undo a slip, tag what triggered it, or count urges you resisted.</p>
+      <div className="mode">
+        <button className={`chip ${mode === 'slip' ? 'on' : ''}`} onClick={() => setMode('slip')}>✗ Add / remove slip</button>
+        <button className={`chip ${mode === 'details' ? 'on' : ''}`} onClick={() => setMode('details')}>📝 Day details</button>
+      </div>
+      <p className="muted small">
+        {mode === 'slip'
+          ? 'Click a day to log a slip, click it again to remove it. Set how bad it was below.'
+          : 'Click a day to see it: how bad, triggers, urges resisted, notes.'}
+      </p>
       <MonthGrid
         selected={day}
-        onDayClick={setDay}
+        onDayClick={(key) => {
+          setDay(key)
+          if (mode !== 'slip') return
+          const st = badDayState(habit, key)
+          if (habit.slips[key]) apply(removeSlip(id, key))
+          else if (st !== 'none' && st !== 'paused') apply(logSlip(id, key))
+        }}
         dayStyle={(key) => badBg([habit], key)}
         renderDay={(key) => (
           <>
