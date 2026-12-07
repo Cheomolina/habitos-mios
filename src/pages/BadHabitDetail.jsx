@@ -1,14 +1,14 @@
 import { copyText } from '../lib/clipboard.js'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { addPause, listHabits, logSlip, removePause, removeSlip, today, updateHabit, STATUSES } from '../data/habitsStore.js'
+import { addPause, listHabits, removePause, today, updateHabit, STATUSES } from '../data/habitsStore.js'
 import { SLIP_LEVELS, badDayState, describeCheats, insights } from '../data/badHabits.js'
 import { getShareLink, regenerateShareLink, stopSharing } from '../data/share.js'
 import { useSettings } from '../settings.jsx'
 import { useAuth } from '../auth.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import MonthGrid from '../components/MonthGrid.jsx'
-import { BadLegend, BadMark, BadStatsRow, SlipPanel, badBg } from '../components/badView.jsx'
+import { BadLegend, BadMark, BadStatsRow, SlipPanel, badBg, toggleSlipDay } from '../components/badView.jsx'
 
 // Detail page of a bad habit (rendered by HabitDetail when habit.kind === 'bad').
 export default function BadHabitDetail({ habit, apply, onDelete }) {
@@ -80,7 +80,7 @@ export default function BadHabitDetail({ habit, apply, onDelete }) {
       </div>
       <p className="muted small">
         {mode === 'slip'
-          ? 'Click a day to log a slip, click it again to remove it. Set how bad it was below.'
+          ? 'Click any day, past or future, to log a slip; click it again to remove it. Set how bad it was below.'
           : 'Click a day to see it: how bad, triggers, urges resisted, notes.'}
       </p>
       <MonthGrid
@@ -88,9 +88,7 @@ export default function BadHabitDetail({ habit, apply, onDelete }) {
         onDayClick={(key) => {
           setDay(key)
           if (mode !== 'slip') return
-          const st = badDayState(habit, key)
-          if (habit.slips[key]) apply(removeSlip(id, key))
-          else if (st !== 'none' && st !== 'paused') apply(logSlip(id, key))
+          toggleSlipDay(habit, key).then((h) => h && apply(Promise.resolve(h)))
         }}
         dayStyle={(key) => badBg([habit], key)}
         renderDay={(key) => (

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSettings } from '../settings.jsx'
-import { addUrge, logSlip, removeSlip, setDayLog, today } from '../data/habitsStore.js'
+import { addUrge, logSlip, removeSlip, setDayLog, today, updateHabit } from '../data/habitsStore.js'
 import {
   BAD_STATE_LABEL, SLIP_LEVELS, TRIGGERS, badDayState, badStats, budgetLeft, formatMinutes, slipLevel,
 } from '../data/badHabits.js'
@@ -67,6 +67,24 @@ export function BadLegend({ color = '#d62839' }) {
       Days without a slip count as clean automatically.
     </p>
   )
+}
+
+// Add or remove a slip on any day, past or future. A day outside the tracked range
+// first moves the start (or the deadline) to it, after asking. Paused days can't
+// take slips. Returns the updated habit, or null when nothing changed.
+export async function toggleSlipDay(habit, key) {
+  if (habit.slips[key]) return removeSlip(habit.id, key)
+  if (badDayState(habit, key) === 'paused') return null
+  const s = habit.schedule
+  if (key < s.startDate || (s.endDate && key > s.endDate)) {
+    const before = key < s.startDate
+    const msg = before
+      ? `Tracking starts on ${s.startDate}. Start tracking from ${key} instead?\nThe days in between will count as clean unless you log slips.`
+      : `Tracking ends on ${s.endDate}. Move the end to ${key}?`
+    if (!confirm(msg)) return null
+    await updateHabit(habit.id, { schedule: { ...s, ...(before ? { startDate: key } : { endDate: key }) } })
+  }
+  return logSlip(habit.id, key)
 }
 
 // "How bad was it?" — three levels, each shown in its calendar shade.
@@ -155,8 +173,10 @@ export function SlipPanel({ habit, dayKey, habits = [], apply, onClose }) {
       <div className="actions">
         {slip
           ? <button className="btn" onClick={() => apply(removeSlip(habit.id, dayKey))}>Undo slip</button>
-          : state !== 'none' && state !== 'paused' && (
-            <button className="btn danger" onClick={() => apply(logSlip(habit.id, dayKey))}>Log a slip on this day</button>
+          : state !== 'paused' && (
+            <button className="btn danger" onClick={async () => { const h = await toggleSlipDay(habit, dayKey); if (h) apply(Promise.resolve(h)) }}>
+              Log a slip on this day
+            </button>
           )}
         <span className="urge-count">
           💪 Urges resisted: {urges}
@@ -214,8 +234,8 @@ export function BadHabitRow({ habit, habits, onChange }) {
         </button>
         {habit.slips[t]
           ? <button className="btn small-btn" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Slip details'}</button>
-          : <button className="btn small-btn danger" disabled={state === 'none' || state === 'paused'}
-              onClick={async () => { await apply(logSlip(habit.id, t)); setOpen(true) }}>I slipped</button>}
+          : <button className="btn small-btn danger" disabled={state === 'paused'}
+              onClick={async () => { const h = await toggleSlipDay(habit, t); if (h) { await apply(Promise.resolve(h)); setOpen(true) } }}>I slipped</button>}
       </div>
       {open && habit.slips[t] && (
         <SlipPanel habit={habit} dayKey={t} habits={habits} apply={apply} onClose={() => setOpen(false)} />
