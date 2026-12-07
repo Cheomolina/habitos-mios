@@ -15,7 +15,15 @@
 //   category: string,
 //   partner: { name, email },             // accountability partner
 //   shareToken: uuid | null,              // read-only share link (Supabase only)
-//   status: 'active' | 'done' | 'archived' }
+//   status: 'active' | 'done' | 'archived',
+//   kind: 'good' | 'bad',                 // bad = habit to stop (see badHabits.js)
+//   -- bad habits only (schedule = fixed cheat days) --
+//   slips: { 'YYYY-MM-DD': { triggers: [] } },   // days the bad habit happened
+//   urges: { 'YYYY-MM-DD': n },           // urges resisted that day
+//   cheatBudget: { count, period },       // free slips per week/month on any day
+//   cost: { money, currency, minutes },   // cost of one slip day, for "saved"
+//   replacementId: id | null,             // good habit to do instead
+//   shareable: boolean }                  // false = private: no share link / summary
 
 import { defaultSchedule } from './schedule.js'
 import { supabase } from '../lib/supabase.js'
@@ -40,6 +48,13 @@ const withDefaults = (h) => ({
   category: '',
   partner: { name: '', email: '' },
   shareToken: null,
+  kind: 'good',
+  slips: {},
+  urges: {},
+  cheatBudget: { count: 0, period: 'week' },
+  cost: { money: 0, currency: '€', minutes: 0 },
+  replacementId: null,
+  shareable: true,
   ...h,
   schedule: { ...defaultSchedule(h.schedule?.startDate ?? h.reportedDate), ...h.schedule },
 })
@@ -91,11 +106,15 @@ const local = {
 
 // ─── Supabase backend ─────────────────────────────────────────────────────────
 
-const RENAME = { reportedDate: 'reported_date', dayLog: 'day_log', shareToken: 'share_token' }
+const RENAME = {
+  reportedDate: 'reported_date', dayLog: 'day_log', shareToken: 'share_token',
+  cheatBudget: 'cheat_budget', replacementId: 'replacement_id',
+}
 const BACK = Object.fromEntries(Object.entries(RENAME).map(([a, b]) => [b, a]))
 const COLUMNS = new Set([
   'id', 'name', 'description', 'objective', 'icon', 'color', 'category', 'status', 'reportedDate',
   'schedule', 'checkins', 'skipped', 'pauses', 'dayLog', 'observations', 'partner', 'shareToken',
+  'kind', 'slips', 'urges', 'cheatBudget', 'cost', 'replacementId', 'shareable',
 ])
 // user_id is never sent: the database fills it with auth.uid() and RLS checks it.
 const toRow = (obj) =>
@@ -133,7 +152,11 @@ const remote = {
     const { data: { user } } = await supabase.auth.getUser()
     check(await supabase.from('habits').delete().eq('user_id', user.id))
     if (habits.length === 0) return []
-    const rows = habits.map((h) => toRow({ ...h, id: uid(), shareToken: null }))
+    // Fresh ids: remap replacement links inside the file to the new ids.
+    const ids = new Map(habits.map((h) => [h.id, uid()]))
+    const rows = habits.map((h) => toRow({
+      ...h, id: ids.get(h.id), shareToken: null, replacementId: ids.get(h.replacementId) ?? null,
+    }))
     return check(await supabase.from('habits').insert(rows).select()).map(fromRow)
   },
 }
@@ -229,6 +252,34 @@ export async function removePause(id, pauseId) {
 // Replace every habit of the current user (used by import).
 export async function replaceAll(habits) {
   return (await db.replaceAll(habits.map(withDefaults))).map(withDefaults)
+}
+
+// ─── Bad habits ───────────────────────────────────────────────────────────────
+
+// Record a slip (merging trigger tags if the day already has one).
+export async function logSlip(id, date, data = {}) {
+  const habit = await getHabit(id)
+  if (!habit) return null
+  return updateHabit(id, { slips: { ...habit.slips, [date]: { triggers: [], ...habit.slips[date], ...data } } })
+}
+
+export async function removeSlip(id, date) {
+  const habit = await getHabit(id)
+  if (!habit) return null
+  const slips = { ...habit.slips }
+  delete slips[date]
+  return updateHabit(id, { slips })
+}
+
+// +1 / -1 "resisted an urge" for a day.
+export async function addUrge(id, date, delta = 1) {
+  const habit = await getHabit(id)
+  if (!habit) return null
+  const urges = { ...habit.urges }
+  const n = Math.max(0, (urges[date] ?? 0) + delta)
+  if (n) urges[date] = n
+  else delete urges[date]
+  return updateHabit(id, { urges })
 }
 
 export async function deleteHabit(id) {

@@ -130,3 +130,18 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .notice.error { background: color-mix(in srgb, #d62839 12%, transparent); color: #b0182b; }
 .tag { margin-left: .4rem; }
+/* Bad habits */
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.cheat { display: grid; place-items: center; width: 1.3rem; height: 1.3rem; font-size: .9rem; }
+.cheat.sm { width: 1rem; height: 1rem; font-size: .7rem; display: inline-grid; }
+.swatch-mini { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; vertical-align: middle; border: 1px solid var(--line); }
+.slip-panel h4 { display: flex; align-items: center; gap: .4rem; }
+.slip-panel h4 .link { margin-left: auto; }
+.kind { margin: 0; padding: .6rem .8rem; border-radius: 8px; background: color-mix(in srgb, #06d6a0 12%, transparent); }
+.replacement { margin: 0; }
+.urge-count { display: inline-flex; align-items: center; gap: .4rem; }
+.trigger-input { width: 7rem; padding: .3rem .6rem; border-radius: 999px; }
+.bad-row .today-main { flex-wrap: wrap; }
+.check-row { flex-direction: row !important; align-items: center; gap: .5rem; font-weight: 400 !important; }
+.short { width: 4rem; }
+.btn.small-btn.danger { color: #d62839; }

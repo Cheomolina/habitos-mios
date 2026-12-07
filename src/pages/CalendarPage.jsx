@@ -17,7 +17,8 @@ export default function CalendarPage() {
   if (!habits) return <p>Loading…</p>
 
   // Archived habits are hidden from the general calendar.
-  const visible = cat.apply(habits.filter((h) => h.status !== 'archived'))
+  const good = habits.filter((h) => h.kind !== 'bad')
+  const visible = cat.apply(good.filter((h) => h.status !== 'archived'))
 
   async function toggle(id) {
     await toggleCheckin(id, day)
@@ -27,7 +28,7 @@ export default function CalendarPage() {
   return (
     <>
       <h2>Calendar</h2>
-      <CategoryFilter habits={habits} {...cat} />
+      <CategoryFilter habits={good} {...cat} />
       <MonthGrid
         selected={day}
         onDayClick={setDay}

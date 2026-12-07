@@ -6,6 +6,7 @@ import HabitList from './pages/HabitList.jsx'
 import HabitForm from './pages/HabitForm.jsx'
 import HabitDetail from './pages/HabitDetail.jsx'
 import CalendarPage from './pages/CalendarPage.jsx'
+import BadHabitsPage from './pages/BadHabitsPage.jsx'
 import TodayPage from './pages/TodayPage.jsx'
 import SummaryPage from './pages/SummaryPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
@@ -57,6 +58,7 @@ export default function App() {
           {on('today') && nav('/today', 'Today')}
           {nav('/', 'Habits')}
           {nav('/calendar', 'Calendar')}
+          {on('badHabits') && nav('/bad', 'Bad habits')}
           {on('weeklySummary') && nav('/summary', 'Summary')}
           {nav('/settings', '⚙ Settings')}
           <Link to="/new" className="btn primary">+ New habit</Link>
@@ -75,6 +77,7 @@ export default function App() {
           <Route path="/" element={<HabitList />} />
           <Route path="/today" element={on('today') ? <TodayPage /> : <Off name="Today view" />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/bad" element={on('badHabits') ? <BadHabitsPage /> : <Off name="Bad habits" />} />
           <Route path="/summary" element={on('weeklySummary') ? <SummaryPage /> : <Off name="Weekly summary" />} />
           <Route path="/settings" element={<AdminPage />} />
           <Route path="/admin" element={<AdminPage />} />

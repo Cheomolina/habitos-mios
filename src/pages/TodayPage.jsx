@@ -4,6 +4,7 @@ import { listHabits, setDayLog, toggleCheckin, today } from '../data/habitsStore
 import { dayState, describeSchedule, periodOf } from '../data/schedule.js'
 import { streaks } from '../data/stats.js'
 import { useSettings } from '../settings.jsx'
+import { BadHabitRow } from '../components/badView.jsx'
 import { NoteField, RatingInput } from '../components/DayInputs.jsx'
 
 function TodayRow({ habit, state, onChange }) {
@@ -48,16 +49,18 @@ function TodayRow({ habit, state, onChange }) {
 }
 
 export default function TodayPage() {
+  const { on } = useSettings()
   const [habits, setHabits] = useState(null)
   useEffect(() => { listHabits().then(setHabits) }, [])
   if (!habits) return <p>Loading…</p>
 
   const t = today()
-  const rows = habits.filter((h) => h.status === 'active').map((h) => ({ h, state: dayState(h, t) }))
+  const rows = habits.filter((h) => h.status === 'active' && h.kind !== 'bad').map((h) => ({ h, state: dayState(h, t) }))
   const planned = rows.filter((r) => ['planned', 'flex', 'done'].includes(r.state))
   const others = rows.filter((r) => !planned.includes(r))
   const doneCount = planned.filter((r) => r.state === 'done').length
   const refresh = async (p) => { await p; setHabits(await listHabits()) }
+  const badActive = habits.filter((h) => h.kind === 'bad' && h.status === 'active')
   const pct = planned.length ? Math.round((100 * doneCount) / planned.length) : 0
 
   return (
@@ -74,6 +77,14 @@ export default function TodayPage() {
       <ul className="today-list">
         {planned.map(({ h, state }) => <TodayRow key={h.id} habit={h} state={state} onChange={refresh} />)}
       </ul>
+      {on('badHabits') && badActive.length > 0 && (
+        <>
+          <h3>Bad habits</h3>
+          <ul className="today-list">
+            {badActive.map((h) => <BadHabitRow key={h.id} habit={h} habits={habits} onChange={refresh} />)}
+          </ul>
+        </>
+      )}
       {others.length > 0 && (
         <details className="others">
           <summary>Other habits ({others.length})</summary>

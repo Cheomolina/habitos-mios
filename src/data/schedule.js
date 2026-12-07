@@ -21,7 +21,9 @@ export const SCHEDULE_TYPES = [
   { value: 'everyN', label: 'Every X days' },
   { value: 'weekly', label: 'Weekly (pick weekdays)' },
   { value: 'monthly', label: 'Monthly (day of month)' },
-  { value: 'timesPer', label: 'X times per week / month (any days)', feature: 'timesPerWeek' },
+  { value: 'timesPer', label: 'X times per week / month (any days)', feature: 'timesPerWeek', good: true },
+  // Bad habits only: no fixed cheat days (a cheat budget can still be set).
+  { value: 'none', label: 'No fixed cheat days', bad: true },
 ]
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -79,18 +81,17 @@ export function isScheduled(habit, key) {
 // For "times per" habits: the week (Mon–Sun) or month containing `key`, clipped to the
 // habit's start/deadline, with how many times it was done and the target. The target
 // shrinks if there are fewer available days (not skipped/paused) than the count.
+// Week (Mon–Sun) or calendar month containing `key`.
+export function periodBounds(key, period) {
+  const [y, m, d] = parts(key)
+  if (period === 'month') return { start: keyOf(y, m, 1), end: keyOf(y, m, new Date(y, m, 0).getDate()) }
+  const start = addDays(key, -((new Date(y, m - 1, d).getDay() + 6) % 7))
+  return { start, end: addDays(start, 6) }
+}
+
 export function periodOf(habit, key) {
   const s = habit.schedule
-  const [y, m, d] = parts(key)
-  let start, end
-  if (s.period === 'month') {
-    start = keyOf(y, m, 1)
-    end = keyOf(y, m, new Date(y, m, 0).getDate())
-  } else {
-    const dow = (new Date(y, m - 1, d).getDay() + 6) % 7
-    start = addDays(key, -dow)
-    end = addDays(start, 6)
-  }
+  let { start, end } = periodBounds(key, s.period)
   if (start < s.startDate) start = s.startDate
   if (s.endDate && end > s.endDate) end = s.endDate
   let done = 0
@@ -144,6 +145,7 @@ export function describeSchedule(s) {
     case 'weekly': return `Weekly on ${[...s.weekdays].sort().map((d) => WEEKDAY_LABELS[d]).join(', ')}`
     case 'monthly': return `Monthly on day ${s.monthDay}`
     case 'timesPer': return `${s.count}× per ${s.period}`
+    case 'none': return 'No fixed days'
     default: return 'No schedule'
   }
 }

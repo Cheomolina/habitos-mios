@@ -20,6 +20,10 @@ export const FEATURES = [
   { key: 'weeklySummary', label: 'Weekly summary email', description: 'Summary of the week, ready to copy or email. Automatic sending comes later.' },
   { key: 'partner', label: 'Accountability partner', description: 'Share a read-only link to a habit with a partner.' },
   { key: 'exportImport', label: 'Data export & import', description: 'Download all habits as JSON, or restore them from a file.' },
+  { key: 'badHabits', label: 'Bad habits', description: 'A separate section for habits to stop: log slips, cheat days and budget, clean streaks.' },
+  { key: 'badTriggers', label: 'Bad habits · triggers', description: 'Tag what led to a slip (stress, boredom…) and see the patterns.' },
+  { key: 'badSavings', label: 'Bad habits · money & time saved', description: 'Cost of a slip day, turned into money and time saved on clean days.' },
+  { key: 'badReplacement', label: 'Bad habits · replacement habit', description: 'Link a good habit to do instead, suggested after a slip.' },
 ]
 
 const defaults = () => ({

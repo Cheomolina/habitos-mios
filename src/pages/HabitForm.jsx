@@ -1,29 +1,44 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { createHabit, getHabit, listHabits, updateHabit, STATUSES } from '../data/habitsStore.js'
 import { SCHEDULE_TYPES, WEEKDAY_LABELS, addYear, defaultSchedule, sameSchedule } from '../data/schedule.js'
 import { useSettings } from '../settings.jsx'
 
 const ICONS = ['⭐', '🏃', '📚', '💧', '🧘', '🥗', '💤', '✍️', '🎸', '💪', '🚴', '🧹']
-const COLORS = ['#6c63ff', '#ef476f', '#ffa62b', '#06d6a0', '#118ab2', '#8d6a9f', '#444444']
+const BAD_ICONS = ['🚬', '🍺', '📱', '🍔', '🍬', '☕', '🎮', '💸', '🛋️', '🌙', '🍷', '😤']
+const COLORS = ['#6c63ff', '#ef476f', '#d62839', '#ffa62b', '#06d6a0', '#118ab2', '#8d6a9f', '#444444']
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || lo))
 
 export default function HabitForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { on } = useSettings()
+  const [params] = useSearchParams()
   const editing = Boolean(id)
+  const newBad = !editing && params.get('kind') === 'bad'
   const [form, setForm] = useState({
-    name: '', description: '', objective: '', icon: ICONS[0], color: COLORS[0], status: 'active',
-    category: '', partner: { name: '', email: '' }, schedule: defaultSchedule(), skipped: [],
+    name: '', description: '', objective: '', icon: newBad ? BAD_ICONS[0] : ICONS[0],
+    color: newBad ? '#d62839' : COLORS[0], status: 'active',
+    category: '', partner: { name: '', email: '' }, skipped: [],
+    kind: newBad ? 'bad' : 'good',
+    // Bad habits: the schedule holds the fixed cheat days (none by default).
+    schedule: newBad ? { ...defaultSchedule(), type: 'none' } : defaultSchedule(),
+    cheatBudget: { count: 0, period: 'week' },
+    cost: { money: 0, currency: '€', minutes: 0 },
+    replacementId: null,
+    shareable: !newBad, // bad habits start private
   })
+  const [allHabits, setAllHabits] = useState([])
   const [original, setOriginal] = useState(null)
   const [endTouched, setEndTouched] = useState(editing)
   const [loading, setLoading] = useState(editing)
   const [categories, setCategories] = useState([])
 
   useEffect(() => {
-    listHabits().then((hs) => setCategories([...new Set(hs.map((h) => h.category).filter(Boolean))].sort()))
+    listHabits().then((hs) => {
+      setAllHabits(hs)
+      setCategories([...new Set(hs.map((h) => h.category).filter(Boolean))].sort())
+    })
   }, [])
 
   useEffect(() => {
@@ -40,8 +55,14 @@ export default function HabitForm() {
   const setSched = (patch) => setForm({ ...form, schedule: { ...sch, ...patch } })
   const toggleDay = (d) =>
     setSched({ weekdays: sch.weekdays.includes(d) ? sch.weekdays.filter((x) => x !== d) : [...sch.weekdays, d] })
+  const bad = form.kind === 'bad'
+  const setNested = (k, patch) => setForm({ ...form, [k]: { ...form[k], ...patch } })
   // Hide feature-gated recurrence types when off (but keep the current one visible).
-  const types = SCHEDULE_TYPES.filter((t) => !t.feature || on(t.feature) || sch.type === t.value)
+  // "times per" is for good habits; bad habits use the cheat budget instead.
+  const types = SCHEDULE_TYPES
+    .filter((t) => (bad ? !t.good : !t.bad))
+    .filter((t) => !t.feature || on(t.feature) || sch.type === t.value)
+  const icons = bad ? BAD_ICONS : ICONS
 
   // Custom "not possible" days only make sense for the schedule they were picked on.
   const scheduleChanged = original && !sameSchedule(original.schedule, sch)
@@ -56,6 +77,13 @@ export default function HabitForm() {
       icon: form.icon, color: form.color, schedule: sch,
       category: form.category.trim(),
       partner: { name: form.partner.name.trim(), email: form.partner.email.trim() },
+      kind: form.kind,
+      ...(bad ? {
+        cheatBudget: form.cheatBudget,
+        cost: { money: Number(form.cost.money) || 0, currency: form.cost.currency || '€', minutes: Number(form.cost.minutes) || 0 },
+        replacementId: form.replacementId || null,
+        shareable: form.shareable,
+      } : {}),
     }
     const saved = editing
       ? await updateHabit(id, { ...fields, status: form.status, ...(scheduleChanged ? { skipped: [] } : {}) })
@@ -67,7 +95,8 @@ export default function HabitForm() {
 
   return (
     <form className="form" onSubmit={submit}>
-      <h2>{editing ? 'Edit habit' : 'New habit'}</h2>
+      <h2>{editing ? 'Edit' : 'New'} {bad ? 'bad habit' : 'habit'}</h2>
+      {bad && <p className="muted small">Something you want to stop. Days count as clean unless you log a slip.</p>}
 
       <label>Name
         <input value={form.name} onChange={set('name')} required autoFocus />
@@ -75,8 +104,8 @@ export default function HabitForm() {
       <label>Description
         <textarea rows="3" value={form.description} onChange={set('description')} />
       </label>
-      <label>Objective
-        <input value={form.objective} onChange={set('objective')} placeholder="e.g. 3 times a week" />
+      <label>{bad ? 'Goal' : 'Objective'}
+        <input value={form.objective} onChange={set('objective')} placeholder={bad ? 'e.g. No smoking on weekdays' : 'e.g. 3 times a week'} />
       </label>
       {on('categories') && (
         <label>Category
@@ -86,8 +115,9 @@ export default function HabitForm() {
       )}
 
       <fieldset className="sched">
-        <legend>Recurrence</legend>
-        <label>Repeat
+        <legend>{bad ? 'Cheat days' : 'Recurrence'}</legend>
+        {bad && <p className="muted small">Fixed days when a slip doesn’t count. You can also (or instead) give yourself a cheat budget below.</p>}
+        <label>{bad ? 'Fixed cheat days' : 'Repeat'}
           <select value={sch.type} onChange={(e) => setSched({ type: e.target.value })}>
             {types.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
@@ -135,7 +165,23 @@ export default function HabitForm() {
           </div>
         )}
 
-        <label>Starts on
+        {bad && (
+          <div className="row">
+            <label>Cheat budget (free slips)
+              <input type="number" min="0" max="31" value={form.cheatBudget.count}
+                onChange={(e) => setNested('cheatBudget', { count: Math.min(31, Math.max(0, Number(e.target.value) || 0)) })} />
+            </label>
+            <label>Per
+              <select value={form.cheatBudget.period} onChange={(e) => setNested('cheatBudget', { period: e.target.value })}>
+                <option value="week">week (Mon–Sun)</option>
+                <option value="month">month</option>
+              </select>
+            </label>
+            <span className="muted small">Any days. 0 = no budget.</span>
+          </div>
+        )}
+
+        <label>{bad ? 'Tracking starts on' : 'Starts on'}
           <input type="date" value={sch.startDate} onChange={(e) => {
             const startDate = e.target.value
             if (!startDate) return
@@ -164,7 +210,7 @@ export default function HabitForm() {
       <fieldset>
         <legend>Icon</legend>
         <div className="picker">
-          {ICONS.map((i) => (
+          {[...new Set([...icons, form.icon])].map((i) => (
             <button type="button" key={i} className={`pick ${form.icon === i ? 'on' : ''}`} onClick={() => setForm({ ...form, icon: i })}>{i}</button>
           ))}
         </div>
@@ -179,7 +225,46 @@ export default function HabitForm() {
         </div>
       </fieldset>
 
-      {on('partner') && (
+      {bad && on('badSavings') && (
+        <fieldset className="sched">
+          <legend>Cost of a slip day (optional)</legend>
+          <p className="muted small">Every clean day adds this to your “saved” total.</p>
+          <div className="row">
+            <label>Money
+              <input type="number" min="0" step="0.01" value={form.cost.money}
+                onChange={(e) => setNested('cost', { money: e.target.value })} />
+            </label>
+            <label>Currency
+              <input className="short" value={form.cost.currency} maxLength="3"
+                onChange={(e) => setNested('cost', { currency: e.target.value })} />
+            </label>
+            <label>Time (minutes)
+              <input type="number" min="0" value={form.cost.minutes}
+                onChange={(e) => setNested('cost', { minutes: e.target.value })} />
+            </label>
+          </div>
+        </fieldset>
+      )}
+
+      {bad && on('badReplacement') && (
+        <label>Replacement habit (do this instead)
+          <select value={form.replacementId ?? ''} onChange={(e) => setForm({ ...form, replacementId: e.target.value || null })}>
+            <option value="">— none —</option>
+            {allHabits.filter((h) => h.kind !== 'bad' && h.status !== 'archived').map((h) => (
+              <option key={h.id} value={h.id}>{h.icon} {h.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {bad && (
+        <label className="check-row">
+          <input type="checkbox" checked={form.shareable} onChange={(e) => setForm({ ...form, shareable: e.target.checked })} />
+          Allow sharing (share link and weekly summary). Off = private.
+        </label>
+      )}
+
+      {on('partner') && (!bad || form.shareable) && (
         <fieldset className="sched">
           <legend>Accountability partner (optional)</legend>
           <label>Name<input value={form.partner.name} onChange={setPartner('name')} /></label>
@@ -197,7 +282,7 @@ export default function HabitForm() {
 
       <div className="actions">
         <button className="btn primary" type="submit">Save</button>
-        <Link className="btn" to={editing ? `/habit/${id}` : '/'}>Cancel</Link>
+        <Link className="btn" to={editing ? `/habit/${id}` : bad ? '/bad' : '/'}>Cancel</Link>
       </div>
     </form>
   )

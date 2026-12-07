@@ -1,3 +1,4 @@
+import { copyText } from '../lib/clipboard.js'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -13,6 +14,7 @@ import MonthGrid from '../components/MonthGrid.jsx'
 import StatsRow from '../components/StatsRow.jsx'
 import { Legend, Mark, bgFor } from '../components/dayView.jsx'
 import { NoteField, RatingInput } from '../components/DayInputs.jsx'
+import BadHabitDetail from './BadHabitDetail.jsx'
 
 function DayPanel({ habit, dayKey, apply }) {
   const { on } = useSettings()
@@ -70,13 +72,15 @@ export default function HabitDetail() {
   async function remove() {
     if (!confirm(`Delete "${habit.name}" permanently?`)) return
     await deleteHabit(id)
-    navigate('/')
+    navigate(habit.kind === 'bad' ? '/bad' : '/')
   }
+
+  if (habit.kind === 'bad') return <BadHabitDetail habit={habit} apply={apply} onDelete={remove} />
 
   async function copyLink() {
     const { habit: h, url } = await getShareLink(habit)
     setHabit(h)
-    await navigator.clipboard.writeText(url)
+    if (!(await copyText(url))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

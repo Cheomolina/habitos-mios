@@ -16,7 +16,8 @@ export default function HabitList() {
 
   if (!habits) return <p>Loading…</p>
 
-  const byCat = cat.apply(habits)
+  const good = habits.filter((h) => h.kind !== 'bad')
+  const byCat = cat.apply(good)
   const shown = filter === 'all' ? byCat : byCat.filter((h) => h.status === filter)
 
   async function setStatus(id, status) {
@@ -33,7 +34,7 @@ export default function HabitList() {
           </button>
         ))}
       </div>
-      <CategoryFilter habits={habits} {...cat} />
+      <CategoryFilter habits={good} {...cat} />
 
       {shown.length === 0 && <p className="muted">No habits here yet.</p>}
 
