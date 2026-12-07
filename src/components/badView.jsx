@@ -16,15 +16,17 @@ const BG = {
 }
 
 // Every slipped day (counted or covered by cheat days) is a shade of the habit's colour:
-// level 1 light → level 3 dark. The mark tells them apart: ✗ counts, 🎉 was covered.
+// level 1 light → level 3 dark. The mark tells them apart: ✗ counts, 🎟 was covered by a cheat day.
 const SLIP_SHADE = [0, 22, 48, 82]
 export const slipBg = (color, level) => ({
   background: `color-mix(in srgb, ${color || '#d62839'} ${SLIP_SHADE[level]}%, transparent)`,
   ...(level === 3 ? { color: '#fff' } : {}),
 })
 
-// Calendar cell style. One habit: colour by state and slip level. Several: the worst
-// slip that day (counted slips first), in that habit's colour; else gold for cheat days.
+// Calendar cell style.
+//  * One habit: colour by state, slip days shaded by level.
+//  * Several habits: one vertical band per habit that slipped that day, each in its own
+//    colour and level shade, so overlapping habits stay visible. Else gold for cheat days.
 export function badBg(habits, key) {
   const states = habits.map((h) => badDayState(h, key))
   if (habits.length === 1) {
@@ -34,12 +36,58 @@ export function badBg(habits, key) {
     if (s === 'slip' || s === 'cheatUsed') return slipBg(h.color, slipLevel(h, key))
     return BG[s] ? { background: BG[s] } : undefined
   }
-  const pickWorst = (state) => habits.reduce((w, h, i) =>
-    states[i] === state && (!w || slipLevel(h, key) > slipLevel(w, key)) ? h : w, null)
-  const worst = pickWorst('slip') ?? pickWorst('cheatUsed')
-  if (worst) return slipBg(worst.color, slipLevel(worst, key))
-  if (states.includes('cheatUsed') || states.includes('cheat')) return { background: BG.cheat }
+  const slipped = habits.filter((h, i) => states[i] === 'slip' || states[i] === 'cheatUsed')
+  if (slipped.length === 1) return slipBg(slipped[0].color, slipLevel(slipped[0], key))
+  if (slipped.length > 1) {
+    const w = 100 / slipped.length
+    const bands = slipped.map((h, i) => {
+      const c = slipBg(h.color, slipLevel(h, key)).background
+      return `${c} ${(i * w).toFixed(2)}% ${((i + 1) * w).toFixed(2)}%`
+    })
+    // White day number only when the band behind it (the first) is dark.
+    return { background: `linear-gradient(90deg, ${bands.join(', ')})`, ...(slipLevel(slipped[0], key) === 3 ? { color: '#fff' } : {}) }
+  }
+  if (states.includes('cheat')) return { background: BG.cheat }
   return undefined
+}
+
+// Global calendar: the icon of each habit that slipped that day (faded + 🎟 if a cheat
+// day covered it), so you can tell which band is which.
+export function HabitSlipIcons({ habits, dayKey }) {
+  return (
+    <span className="slip-icons">
+      {habits.map((h) => {
+        const st = badDayState(h, dayKey)
+        if (st === 'paused') return <span key={h.id} className="na sm" title={`${h.name}: paused`}>⏸</span>
+        if (st !== 'slip' && st !== 'cheatUsed') return null
+        const lvl = SLIP_LEVELS[slipLevel(h, dayKey) - 1]
+        const covered = st === 'cheatUsed'
+        return (
+          <span key={h.id} className={`slip-icon ${covered ? 'covered' : ''}`}
+            title={`${h.name}: ${covered ? 'covered by a cheat day' : 'slip'} (${lvl.label.toLowerCase()})`}>
+            {h.icon}{covered && <small>🎟</small>}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+// Legend for the global calendar: which colour is which habit.
+export function HabitColorLegend({ habits }) {
+  return (
+    <p className="legend muted small">
+      {habits.map((h) => (
+        <span key={h.id} className="legend-habit">
+          {SLIP_LEVELS.map((l) => <span key={l.level} className="swatch-mini" style={slipBg(h.color, l.level)} />)}
+          {' '}{h.icon} {h.name}
+        </span>
+      ))}
+      <br />
+      Light → dark: a little → way too much. Several slips on one day split the day into bands.
+      Faded icon with 🎟 = covered by a cheat day. <span className="swatch-mini" style={{ background: BG.cheat }} /> cheat day.
+    </p>
+  )
 }
 
 export function BadMark({ habit, state, dayKey, compact = false }) {
@@ -47,7 +95,7 @@ export function BadMark({ habit, state, dayKey, compact = false }) {
   const lvl = dayKey && SLIP_LEVELS[slipLevel(habit, dayKey) - 1]
   const what = lvl ? ` (${lvl.label.toLowerCase()})` : ''
   if (state === 'slip') return <span className={`cross ${sm}`} title={`${habit.name}: slip${what}`}>✗</span>
-  if (state === 'cheatUsed') return <span className={`cheat ${sm}`} title={`${habit.name}: cheat day used${what}`}>🎉</span>
+  if (state === 'cheatUsed') return <span className={`cheat ${sm}`} title={`${habit.name}: cheat day used${what}`}>🎟</span>
   if (state === 'paused') return <span className={`na ${sm}`} title={`${habit.name}: paused`}>⏸</span>
   return null
 }
@@ -62,7 +110,7 @@ export function BadLegend({ color = '#d62839' }) {
           <span className="swatch-mini" style={slipBg(color, l.level)} />{' '}
         </span>
       ))}
-      a little → way too much (<span className="cheat sm">🎉</span> = covered by a cheat day) ·{' '}
+      a little → way too much (<span className="cheat sm">🎟</span> = covered by a cheat day) ·{' '}
       <span className="swatch-mini" style={{ background: BG.cheat }} /> cheat day · <span className="na sm">⏸</span> paused.
       Days without a slip count as clean automatically.
     </p>
@@ -162,7 +210,7 @@ export function SlipPanel({ habit, dayKey, habits = [], apply, onClose }) {
           {s.cleanRate !== null && <> You’ve been clean on <strong>{s.cleanRate}%</strong> of days.</>}
         </p>
       )}
-      {state === 'cheatUsed' && <p className="kind">This one is covered by your cheat days. No harm done 🎉</p>}
+      {state === 'cheatUsed' && <p className="kind">This one is covered by your cheat days, so it doesn’t count against you 🎟</p>}
 
       {replacement && state === 'slip' && (
         <p className="replacement">

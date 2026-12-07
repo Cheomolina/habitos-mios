@@ -150,3 +150,10 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; }
 .chip.level { text-transform: none; display: inline-flex; align-items: center; gap: 5px; }
 .chip.level.on .muted { color: inherit; opacity: .85; }
 .chip.level .swatch-mini { box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
+
+/* Global bad-habits calendar: habit icons on slip days */
+.slip-icons { display: flex; flex-wrap: wrap; gap: 1px; font-size: .85rem; line-height: 1.1; }
+.slip-icon { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .9)); }
+.slip-icon.covered { opacity: .55; }
+.slip-icon small { font-size: .6rem; }
+.legend-habit { display: inline-flex; align-items: center; gap: 2px; margin-right: 12px; white-space: nowrap; }

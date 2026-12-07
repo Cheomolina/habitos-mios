@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listHabits } from '../data/habitsStore.js'
-import { badDayState } from '../data/badHabits.js'
 import MonthGrid from '../components/MonthGrid.jsx'
 import CategoryFilter, { useCategoryFilter } from '../components/CategoryFilter.jsx'
-import { BadHabitRow, BadLegend, BadMark, BadStatsRow, badBg } from '../components/badView.jsx'
+import { BadHabitRow, BadStatsRow, HabitColorLegend, HabitSlipIcons, badBg } from '../components/badView.jsx'
 
 export default function BadHabitsPage() {
   const [habits, setHabits] = useState(null)
@@ -54,13 +53,9 @@ export default function BadHabitsPage() {
           <h3>Calendar</h3>
           <MonthGrid
             dayStyle={(key) => badBg(active, key)}
-            renderDay={(key) => (
-              <span className="dots">
-                {active.map((h) => <BadMark key={h.id} habit={h} state={badDayState(h, key)} dayKey={key} compact />)}
-              </span>
-            )}
+            renderDay={(key) => <HabitSlipIcons habits={active} dayKey={key} />}
           />
-          <BadLegend />
+          <HabitColorLegend habits={active} />
         </>
       )}
     </>
